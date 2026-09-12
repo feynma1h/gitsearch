@@ -14,6 +14,7 @@ index.html      markup, and the inline snippet that sets the theme
 styles.css      the whole design: both palettes, every component
 og-card.html    source artboard for the social-preview card
 og.png          the rendered card, 1200 x 630
+thumbnail.png   4:3 project thumbnail, 1200 x 900
 js/
   app.js        entry point — the five phases, the search itself, and
                 the wiring from the controls to both
