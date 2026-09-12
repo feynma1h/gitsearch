@@ -12,6 +12,8 @@ and deliberately designed wait states for the scale-to-zero cold start.
 index.html      markup, and the inline snippet that sets the theme
                 before first paint
 styles.css      the whole design: both palettes, every component
+og-card.html    source artboard for the social-preview card
+og.png          the rendered card, 1200 x 630
 js/
   app.js        entry point — the five phases, the search itself, and
                 the wiring from the controls to both
@@ -62,6 +64,38 @@ Cloudflare Pages, GitHub Pages, S3+CloudFront. Free tier on any of them
 is enough, and none of them need to build anything — the files ship as
 they are. Set `ALLOWED_ORIGINS` on the search service to the frontend's
 deployed origin.
+
+## Social preview
+
+`og.png` is the 1200 x 630 Open Graph card — what renders when the site's
+URL is pasted into Slack, X, LinkedIn or Discord. It is a still image: the
+site's own hero question over six of the verified example queries, with the
+second one marked as the one being searched. `index.html` points at it by
+absolute URL, which is what unfurlers require — a relative path is ignored.
+
+`og-card.html` is where it comes from: a self-contained artboard whose root
+element is exactly 1200 x 630. Nothing links to it and the page never loads
+it. It is committed so the card can be regenerated when the copy changes.
+Render it with headless Chrome, from the repo root:
+
+```bash
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
+  --headless --disable-gpu --hide-scrollbars --force-device-scale-factor=1 \
+  --window-size=1200,630 --screenshot=frontend/og.png frontend/og-card.html
+```
+
+Chrome writes the PNG and then keeps running — interrupt it once the file
+appears. Check the result rather than assuming it: the export must be
+exactly 1200 x 630 with an unbroken `#E3DACB` hairline along all four edges,
+and the serif must be Newsreader. If the webfont didn't load, the card falls
+back to Georgia — which changes every line's width and the whole vertical
+rhythm, and still produces a plausible-looking image.
+
+GitHub's repository social preview is a separate image at 1280 x 640 — 2:1,
+not the card's 1.91:1 — and isn't committed. Don't re-render the artboard at
+that size, which would change the safe margins. Upscale the export to
+1280 x 672 and trim 16 px off the top and the bottom, then upload it by hand
+under Settings -> General -> Social preview.
 
 ## What the UI does
 
