@@ -60,7 +60,12 @@ your own deployment.
 
 ## Deploy
 
-Copy the `frontend/` directory to any static host: Vercel, Netlify,
+The site is `index.html`, `styles.css`, `js/` and `og.png`. The rest of
+`frontend/` (this README, `og-card.html` and `thumbnail.png`) stays in
+the repo, and `.github/workflows/deploy-frontend.yml` publishes only
+those four.
+
+Copy those files to any static host: Vercel, Netlify,
 Cloudflare Pages, GitHub Pages, S3+CloudFront. Free tier on any of them
 is enough, and none of them need to build anything — the files ship as
 they are. Set `ALLOWED_ORIGINS` on the search service to the frontend's

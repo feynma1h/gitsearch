@@ -29,9 +29,16 @@ jobs:
 
       - uses: actions/configure-pages@v5
 
+      # Publish only what the page loads. frontend/ also holds its README,
+      # the card's source artboard and the project thumbnail.
+      - name: Stage the site
+        run: |
+          mkdir _site
+          cp -R frontend/index.html frontend/styles.css frontend/js frontend/og.png _site/
+
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: ./frontend
+          path: ./_site
 
       - id: deployment
         uses: actions/deploy-pages@v4
