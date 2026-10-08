@@ -121,9 +121,36 @@ body[data-th="dark"] .theme-toggle .i-moon, body:not([data-th="dark"]) .theme-to
 /* What each phase shows fades up into place as it appears. */
 .wait-slot, .results-wrap, .centered-panel { animation: gsEnter .25s ease-out; }
 
-/* Search bar */
+/* Search bar. Past the first visit it docks at the top of the window, so
+   refining a search never means scrolling back up. Results pass under it
+   through a frosted strip that fades out below the card (a scroll edge,
+   not a hard line). At rest only the page's own paper is behind the strip,
+   so it can't be seen. The negative margins cancel the padding the strip
+   needs, so the dock moves nothing. */
+.dock { margin: -10px -20px; padding: 10px 20px; }
+body:not([data-phase="idle"]) .dock { position: sticky; top: 0; z-index: 2; }
+body:not([data-phase="idle"]) .dock::before {
+  content: ""; position: absolute; inset: 0 0 -16px; z-index: -1; pointer-events: none;
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4);
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
+}
+@media (prefers-reduced-transparency: reduce) {
+  body:not([data-phase="idle"]) .dock::before {
+    background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+}
+@media (prefers-contrast: more) {
+  body:not([data-phase="idle"]) .dock::before {
+    inset: 0; background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none;
+    -webkit-mask-image: none; mask-image: none;
+  }
+}
+/* Keyboard focus moving through the results stops short of the dock. */
+:root:has(body:not([data-phase="idle"])) { scroll-padding-top: calc(3.625rem + 28px); }
 .search-card {
-  display: flex; align-items: center; gap: 12px;
+  position: relative; display: flex; align-items: center; gap: 12px;
   background: var(--card); border: 1px solid var(--line); border-radius: 14px;
   box-shadow: 0 2px 10px var(--shadow), 0 12px 32px var(--shadow);
   padding: 0 16px; min-height: 3.625rem;
@@ -145,6 +172,17 @@ body[data-th="dark"] .theme-toggle .i-moon, body:not([data-th="dark"]) .theme-to
 }
 .search-card:has(input:focus) .kbd-hint { opacity: 0; }   /* "/" would only type a slash now */
 @media (hover: none) { .kbd-hint { display: none; } }
+/* While a search runs, light sweeps along the card's bottom edge. It is the
+   one sign of progress that stays in view when a re-run is updating
+   results the reader has scrolled deep into. */
+.search-card::after {
+  content: ""; position: absolute; left: 16px; right: 16px; bottom: -1px; height: 2px;
+  border-radius: 2px; pointer-events: none; opacity: 0; transition: opacity .2s ease-out;
+  /* a glow 30% as wide as the bar, parked just off its left end */
+  background: linear-gradient(90deg, transparent, var(--accent), transparent) no-repeat -43% 0 / 30% 100%;
+}
+body[data-searching] .search-card::after { opacity: 1; animation: gsSweep 1.2s ease-in-out infinite; }
+@keyframes gsSweep { to { background-position: 143% 0; } }   /* ...to just off its right end */
 .search-go {
   background: var(--accent-strong); color: var(--cta-ink); border: none; border-radius: 9px;
   font-size: 0.875rem; font-weight: 600; padding: 0 16px; min-height: 2.5rem;
@@ -270,7 +308,14 @@ body[data-th="dark"] .theme-toggle .i-moon, body:not([data-th="dark"]) .theme-to
 /* Results */
 .results-wrap { margin-top: 22px; }
 .status-line { height: 1.25rem; margin: 0 0 14px; font-size: 0.8125rem; color: var(--ink3); }
-.results { display: flex; flex-direction: column; gap: 14px; list-style: none; margin: 0; padding: 0; }
+.results {
+  display: flex; flex-direction: column; gap: 14px; list-style: none; margin: 0; padding: 0;
+  transition: opacity .2s ease-out;
+}
+/* A search re-running over results already on screen (a filter, a weight,
+   a new query from the dock) leaves them in place, dimmed, until the new
+   ones land, rather than collapsing them into skeletons and back. */
+.results-wrap[aria-busy="true"] .results { opacity: .45; }
 .result {
   background: var(--card); border: 1px solid var(--line); border-radius: 14px;
   padding: 18px; box-shadow: 0 1px 4px var(--shadow);
@@ -472,6 +517,7 @@ footer a {
 @media (prefers-reduced-motion: reduce) {
   :root { --spring-dur: 0s; }
   .pulse-dot { animation-name: gsPulse; }
+  body[data-searching] .search-card::after { animation-name: gsPulse; background: var(--accent); }
   .wait-slot, .results-wrap, .centered-panel { animation-name: gsFade; }
   .search-go:active, .guide-btn:active, .retry-btn:active, .retry-search:active,
   .theme-toggle:active, .copy-btn:active { transform: none; }

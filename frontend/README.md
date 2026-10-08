@@ -110,7 +110,9 @@ under Settings -> General -> Social preview.
   waiting, results, no matches, error. Searching folds the hero and
   the examples away and the search box glides up into place; the
   wordmark unfolds them along the same path.
-- Search box with `/` to focus and `Esc` to clear. Quiet filters:
+- Search box with `/` to focus and `Esc` to clear. Past the first
+  visit it docks at the top of the window, and results scroll under
+  it through a frosted strip that fades out below it. Quiet filters:
   language, minimum stars, hide archived. A "Tune ranking" panel
   with three weight sliders (relevance / popularity / recency);
   changing any filter or weight re-runs the current search
@@ -119,7 +121,10 @@ under Settings -> General -> Social preview.
   first search after a long idle spell can take about a minute
   (ADR 0019). When one is genuinely slow, the skeleton swaps to a
   staged "waking up the engine" explainer. Warm searches just show
-  skeletons.
+  skeletons, and a search re-run over results already on screen
+  leaves them in place, dimmed, until the new ones land. Either way a
+  glow sweeps along the search box's bottom edge while a search runs,
+  so progress stays in view however far down the reader is.
 - Results are cards: avatar (falls back to an initial if GitHub's
   image fails), name, description, language dot, stars, last
   updated, top-5 topics.

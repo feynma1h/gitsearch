@@ -9,7 +9,7 @@ import { renderHit } from "./results.js";
 import { open, close, reduced } from "./motion.js";
 
 const els = {
-  hero: $("hero"), gap: $("searched-gap"), form: $("search-form"), q: $("q"),
+  hero: $("hero"), gap: $("searched-gap"), dock: $("dock"), form: $("search-form"), q: $("q"),
   examples: $("examples"), examplesRegion: $("examples-region"), zeroExamples: $("zero-examples"),
   wait: $("wait"), waitSkeleton: $("wait-skeleton"), waitCold: $("wait-cold"),
   coldTitle: $("cold-title"), coldSub: $("cold-sub"),
@@ -21,6 +21,7 @@ const els = {
 };
 
 const state = {
+  phase: "idle",          // idle | waiting | results | zero | error
   warmed: false,          // a search has completed this visit (engine is awake)
   coldRetries: 0,         // automatic retries used while the engine wakes
   coldT0: 0,              // start of the current wake, for the narration clock
@@ -38,12 +39,17 @@ initTheme();
 // listener exists; without one, no button shows it's being pressed.
 document.addEventListener("touchstart", () => {}, { passive: true });
 
+// On a phone the keyboard would cover half the results it just asked for;
+// put it away once a search is sent, as native search fields do.
+const touch = matchMedia("(hover: none)");
+function putKeyboardAway() { if (touch.matches) els.q.blur(); }
+
 /* ---- Example chips ------------------------------------------------------ */
 for (const target of [els.examples, els.zeroExamples]) {
   for (const q of EXAMPLES) {
     const b = el("button", "chip", q);
     b.type = "button";
-    b.addEventListener("click", () => { els.q.value = q; doSearch(q); });
+    b.addEventListener("click", () => { els.q.value = q; putKeyboardAway(); doSearch(q); });
     target.appendChild(b);
   }
 }
@@ -119,6 +125,9 @@ function showPhase(phase) {
   const idle = phase === "idle";
   for (const region of [els.hero, els.examplesRegion]) idle ? open(region) : close(region);
   idle ? close(els.gap) : open(els.gap);
+  state.phase = document.body.dataset.phase = phase;   // the dock sticks past "idle"
+  els.resultsWrap.removeAttribute("aria-busy");
+  if (phase !== "waiting") delete document.body.dataset.searching;
   els.wait.hidden = phase !== "waiting";
   els.resultsWrap.hidden = phase !== "results";
   els.zero.hidden = phase !== "zero";
@@ -158,9 +167,13 @@ function coldStage(i) {
 }
 
 /* ---- Search ------------------------------------------------------------- */
-els.form.addEventListener("submit", e => { e.preventDefault(); doSearch(els.q.value); });
+function searchFromBox() {
+  putKeyboardAway();
+  doSearch(els.q.value);
+}
+els.form.addEventListener("submit", e => { e.preventDefault(); searchFromBox(); });
 els.q.addEventListener("keydown", e => {
-  if (e.key === "Enter") { e.preventDefault(); doSearch(els.q.value); }
+  if (e.key === "Enter") { e.preventDefault(); searchFromBox(); }
 });
 els.retry.addEventListener("click", () => doSearch(state.lastQuery || els.q.value));
 
@@ -172,7 +185,15 @@ async function doSearch(query, isAutoRetry) {
   if (!isAutoRetry) state.coldRetries = 0;
   state.lastQuery = query;
   els.q.value = query;
-  showPhase("waiting");
+  // Results already on screen stay, dimmed, until the new ones replace them.
+  // Anything else gives way to the skeletons.
+  document.body.dataset.searching = "";
+  if (state.phase === "results") {
+    els.resultsWrap.setAttribute("aria-busy", "true");
+    els.status.textContent = "Searching…";
+  } else {
+    showPhase("waiting");
+  }
 
   // The engine sleeps when unused. Narrate the ~60s wake against one
   // persistent clock, so stages track real elapsed time and an automatic
@@ -240,4 +261,10 @@ function renderResults(hits, elapsed) {
     `${hits.length} result${hits.length === 1 ? "" : "s"} · ${Math.max(elapsed, 0.1).toFixed(1)}s`;
   els.results.innerHTML = "";
   for (const hit of hits) els.results.appendChild(renderHit(hit));
+  // A new list read from halfway down the old one would start mid-way:
+  // land at its top, just under the dock. (scroll-padding-top in
+  // styles.css is what keeps it clear of the dock.)
+  if (els.resultsWrap.getBoundingClientRect().top < els.dock.getBoundingClientRect().bottom) {
+    els.resultsWrap.scrollIntoView({ block: "start" });
+  }
 }
