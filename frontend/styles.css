@@ -54,7 +54,7 @@ body[data-th="dark"] {
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body {
-  margin: 0; min-height: 100vh; display: flex; flex-direction: column;
+  margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column;
   background: var(--bg); color: var(--ink);
   font: 100%/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
 }
@@ -162,7 +162,7 @@ body:not([data-phase="idle"]) .dock::before {
               0 2px 10px var(--shadow), 0 12px 32px var(--shadow);
 }
 .search-card input {
-  flex: 1; border: none; outline: none; background: none;
+  flex: 1; border: none; outline: none; background: none; text-overflow: ellipsis;
   font-size: 1.03125rem; color: var(--ink); min-width: 0; height: 2.75rem;
 }
 .kbd-hint {
@@ -207,6 +207,9 @@ body[data-searching] .search-card::after { opacity: 1; animation: gsSweep 1.2s e
 .filters select {
   border: none; background: none; color: var(--ink3); font-size: 0.8125rem; padding: 8px 0;
   cursor: pointer;
+  /* As wide as the choice it shows, not its longest option, which left
+     "Any stars" a gap away from its own arrow. */
+  field-sizing: content;
 }
 .quiet-btn {
   display: flex; align-items: center; gap: 7px; background: none; border: none;
@@ -464,6 +467,29 @@ footer a {
   text-decoration-color: var(--line);
 }
 .about-note { margin: 10px auto 0; max-width: 26rem; line-height: 1.55; text-wrap: pretty; }
+
+/* Phones. The search card gives up a little padding so the placeholder
+   fits whole at 375px rather than being cut mid-letter (and ends in an
+   ellipsis where even that isn't enough). On a result card the avatar
+   column took a fifth of the width, wrapping descriptions to five lines;
+   the avatar moves up beside the name and everything else runs full
+   width. The skeletons take the same shape, so nothing shifts when
+   results replace them. */
+@media (max-width: 30rem) {
+  .search-card { padding: 0 10px 0 14px; gap: 10px; }
+  .search-go { padding: 0 13px; }
+  .result, .skeleton {
+    display: grid; grid-template-columns: auto 1fr; gap: 0 10px; align-items: center;
+    padding: 16px;   /* rows keep their own margins */
+  }
+  .result-body, .skeleton .sk-lines { display: contents; }
+  .avatar, .avatar-fallback, .skeleton .sk-av { width: 28px; height: 28px; }
+  .avatar-fallback { font-size: 0.875rem; }
+  .result-body > :not(.result-name), .skeleton .sk-b, .skeleton .sk-c { grid-column: 1 / -1; }
+  .result-desc { margin-top: 8px; }
+  .skeleton { row-gap: 9px; }
+  .skeleton .sk-a { width: 55%; }
+}
 
 /* Press and hover. Feedback lands on press, not release: :active applies
    on pointer-down. Filled and outlined buttons give a little under the

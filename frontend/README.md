@@ -127,7 +127,8 @@ under Settings -> General -> Social preview.
   so progress stays in view however far down the reader is.
 - Results are cards: avatar (falls back to an initial if GitHub's
   image fails), name, description, language dot, stars, last
-  updated, top-5 topics.
+  updated, top-5 topics. On a phone the avatar sits beside the name,
+  so everything under it gets the card's full width.
 - **"Show me how to use it"** — the per-repo quick-start guide, the
   page's signature feature. First generation for a repo takes
   ~10–20 s (the server reads the repo's files) with narrated
