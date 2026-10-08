@@ -8,7 +8,8 @@
    - Every wait state is designed: cold start (~60s after idle) gets staged
      messages; first guide generation (~10-20s) narrates what's happening.
    - No layout shift: the status line has fixed height, skeletons match
-     final card geometry. prefers-reduced-motion disables all animation.
+     final card geometry. Under prefers-reduced-motion nothing moves,
+     but fades stay (see the end of this file).
    - Type sizes, text-bearing heights and measures are in rem, so the
      page follows the reader's default text size (1rem = 16px unless
      they've changed it); paddings and gaps stay in px. */
@@ -73,9 +74,13 @@ button, select { -webkit-tap-highlight-color: transparent; touch-action: manipul
 
 @keyframes gsPulse { 0%,100% { opacity:.45 } 50% { opacity:1 } }
 @keyframes gsDot { 0%,100% { transform:scale(1); opacity:.6 } 50% { transform:scale(1.3); opacity:1 } }
-@media (prefers-reduced-motion: reduce) {
-  * { animation: none !important; transition: none !important; }
-}
+@keyframes gsEnter { from { opacity: 0; transform: translateY(4px); } }
+@keyframes gsFade { from { opacity: 0; } }
+
+/* A region opens and closes in place (js/motion.js). It has no padding or
+   border of its own, and flow-root keeps its children's margins inside the
+   height that animates. */
+.region { display: flow-root; }
 
 /* Header */
 .topbar {
@@ -113,6 +118,8 @@ body[data-th="dark"] .theme-toggle .i-moon, body:not([data-th="dark"]) .theme-to
   max-width: 33.75rem; text-wrap: pretty;
 }
 .searched-gap { height: 18px; }
+/* What each phase shows fades up into place as it appears. */
+.wait-slot, .results-wrap, .centered-panel { animation: gsEnter .25s ease-out; }
 
 /* Search bar */
 .search-card {
@@ -185,6 +192,9 @@ body[data-th="dark"] .theme-toggle .i-moon, body:not([data-th="dark"]) .theme-to
 /* While held, the knob stretches toward where it's about to go. */
 .quiet-btn:active .switch::after { width: 14px; }
 .quiet-btn[aria-pressed="true"]:active .switch::after { transform: translateX(8px); }
+/* "Tune ranking"'s chevron points the way the panel will go. */
+.quiet-btn svg { transition: transform var(--spring-dur) var(--spring); }
+.quiet-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
 
 /* Tune ranking panel */
 .tune {
@@ -295,7 +305,18 @@ body[data-th="dark"] .theme-toggle .i-moon, body:not([data-th="dark"]) .theme-to
   border: 1.5px solid var(--accent); color: var(--accent); background: none;
   border-radius: 999px; padding: 0 17px; min-height: 2.5rem; font-size: 0.84375rem; font-weight: 600;
 }
-.guide-btn svg { flex: none; }
+/* The guide button's three labels share one grid cell, so the button is
+   always as wide as the longest and "Why this rank?" beside it holds still
+   while the label changes. CSS shows the label matching data-state. */
+.btn-labels { display: grid; }
+.btn-labels > span {
+  grid-area: 1 / 1; display: flex; align-items: center; justify-content: center; gap: 8px;
+  opacity: 0; visibility: hidden; transition: opacity .15s ease-out, visibility 0s .15s;
+}
+.guide-btn[data-state="show"] [data-label="show"],
+.guide-btn[data-state="loading"] [data-label="loading"],
+.guide-btn[data-state="hide"] [data-label="hide"] { opacity: 1; visibility: visible; transition-delay: 0s; }
+.btn-labels svg { flex: none; }
 .why-btn {
   background: none; border: none; color: var(--ink3); font-size: 0.8125rem; padding: 10px 2px;
   text-decoration: underline; text-decoration-style: dotted;
@@ -393,9 +414,11 @@ footer a {
   text-decoration-color: var(--line);
 }
 .about-search {
+  background: none; border: none; padding: 0; font: inherit; color: inherit;
   text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px;
-  text-decoration-color: var(--line); cursor: help;
+  text-decoration-color: var(--line);
 }
+.about-note { margin: 10px auto 0; max-width: 26rem; line-height: 1.55; text-wrap: pretty; }
 
 /* Press and hover. Feedback lands on press, not release: :active applies
    on pointer-down. Filled and outlined buttons give a little under the
@@ -410,17 +433,17 @@ footer a {
 .theme-toggle:active, .copy-btn:active {
   transform: scale(.97); transition-duration: .1s;
 }
-.wordmark, .chip, .quiet-btn, .why-btn, .filters select, .result-name, footer a {
+.wordmark, .chip, .quiet-btn, .why-btn, .filters select, .result-name, footer a, .about-search {
   transition: opacity .15s ease-out, color .15s ease-out, text-decoration-color .15s ease-out;
 }
 .wordmark:active, .chip:active, .quiet-btn:not(:has(.switch)):active, .why-btn:active,
-.filters select:active, .result-name:active, footer a:active {
+.filters select:active, .result-name:active, footer a:active, .about-search:active {
   opacity: .55; transition-duration: 0s;
 }
 @media (hover: hover) and (pointer: fine) {
   a:hover, .chip:hover { color: var(--accent-strong); }
   .chip:hover, .why-btn:hover, .about-search:hover, footer a:hover { text-decoration-color: currentColor; }
-  .quiet-btn:hover, .filters select:hover, .why-btn:hover, footer a:hover { color: var(--ink2); }
+  .quiet-btn:hover, .filters select:hover, .why-btn:hover, footer a:hover, .about-search:hover { color: var(--ink2); }
   .search-go:hover { background: color-mix(in oklab, var(--accent-strong) 86%, var(--bg)); }
   .theme-toggle:hover { color: var(--ink); border-color: var(--ink3); }
   .guide-btn:hover, .retry-btn:hover, .retry-search:hover { background: var(--chip); }
@@ -434,9 +457,24 @@ footer a {
 @media (pointer: coarse) {
   .filters { row-gap: 10px; }
   .filters select { padding-block: 12px; margin-block: -4px; }
-  .chip, .quiet-btn, .why-btn, .theme-toggle { position: relative; }
-  .chip::after, .quiet-btn::after, .why-btn::after, .theme-toggle::after {
+  .chip, .quiet-btn, .why-btn, .theme-toggle, .about-search { position: relative; }
+  .chip::after, .quiet-btn::after, .why-btn::after, .theme-toggle::after, .about-search::after {
     content: ""; position: absolute; inset: -6px -4px;
   }
   .theme-toggle::after { inset: -4px; }
+}
+
+/* Reduced motion means nothing travels or grows, not that nothing
+   responds. Fades stay, since they say that something changed or is still
+   happening (for a minute of cold start the pulse is the only sign of
+   progress); movement and scaling go. js/motion.js checks the same query
+   and skips its height animations. */
+@media (prefers-reduced-motion: reduce) {
+  :root { --spring-dur: 0s; }
+  .pulse-dot { animation-name: gsPulse; }
+  .wait-slot, .results-wrap, .centered-panel { animation-name: gsFade; }
+  .search-go:active, .guide-btn:active, .retry-btn:active, .retry-search:active,
+  .theme-toggle:active, .copy-btn:active { transform: none; }
+  .tune input[type="range"]:active::-webkit-slider-thumb { transform: none; }
+  .tune input[type="range"]:active::-moz-range-thumb { transform: none; }
 }

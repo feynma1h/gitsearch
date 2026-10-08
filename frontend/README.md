@@ -24,6 +24,7 @@ js/
   markdown.js   the guide's Markdown -> DOM renderer
   session.js    what this visit has learned: guide cache, model names
   theme.js      light/dark toggle
+  motion.js     regions that open and close in place, on the page's spring
   dom.js        the two helpers everything else builds on
 ```
 
@@ -106,8 +107,9 @@ under Settings -> General -> Social preview.
 ## What the UI does
 
 - One page, five phases: first visit (hero + example searches),
-  waiting, results, no matches, error. The wordmark resets to the
-  first-visit view.
+  waiting, results, no matches, error. Searching folds the hero and
+  the examples away and the search box glides up into place; the
+  wordmark unfolds them along the same path.
 - Search box with `/` to focus and `Esc` to clear. Quiet filters:
   language, minimum stars, hide archived. A "Tune ranking" panel
   with three weight sliders (relevance / popularity / recency);
@@ -142,10 +144,10 @@ under Settings -> General -> Social preview.
   view transition, and native controls (selects, sliders, scrollbars)
   follow the page's theme rather than the OS's.
 - Layout-shift discipline (status line has fixed height, skeletons
-  match card geometry), `prefers-reduced-motion` support, one
-  webfont (Newsreader, headings only). Type is sized in rem, so the
-  page follows the reader's own default text size rather than
-  pinning it at 16px.
+  match card geometry, the guide button keeps one width whatever its
+  label), `prefers-reduced-motion` support, one webfont (Newsreader,
+  headings only). Type is sized in rem, so the page follows the
+  reader's own default text size rather than pinning it at 16px.
 
 ### Example searches are load-bearing
 
@@ -178,6 +180,17 @@ re-verifying them against the deployed API.
   leave a control stuck in its hover state. iOS shows `:active` only
   once a touchstart listener exists, which is why `app.js` registers
   an empty one.
+- **One spring for everything that moves.** Panels open and close
+  by growing or shrinking their height on a critically damped spring
+  (Apple's default UI spring, 0.35s response, sampled into CSS
+  `linear()` as `--spring`), so whatever sits below glides instead of
+  jumping. `motion.js` starts each animation from what is on screen,
+  so a panel closed while still opening shrinks from where it got to
+  rather than snapping open first.
+- **Reduced motion swaps movement for fades** rather than switching
+  everything off. Nothing slides, scales or grows, but fades stay:
+  for up to a minute of cold start the breathing dot is the only sign
+  that anything is happening.
 
 ## What it deliberately doesn't do
 

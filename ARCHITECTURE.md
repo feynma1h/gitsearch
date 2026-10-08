@@ -309,10 +309,10 @@ A static page: `index.html`, `styles.css`, and ES modules in `js/`
 loaded directly by the browser. `app.js` owns the page's five phases
 (first visit, waiting, results, no matches, error) and the search call;
 `results.js` renders result cards and the score breakdown; `guide.js`
-and `markdown.js` fetch and render guides; `config.js` holds the API
-address and the example queries. The rest of the directory is the
-social-preview card (`og.png`, rendered from `og-card.html`) and a
-project thumbnail.
+and `markdown.js` fetch and render guides; `motion.js` opens and closes
+panels in place; `config.js` holds the API address and the example
+queries. The rest of the directory is the social-preview card
+(`og.png`, rendered from `og-card.html`) and a project thumbnail.
 
 **Invariant:** nothing the API returns is parsed as HTML. Text goes in
 through `textContent` (the `el` helper in `dom.js`), and `markdown.js`

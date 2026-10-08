@@ -6,17 +6,18 @@ import { SEARCH_URL, EXAMPLES } from "./config.js";
 import { noteModel } from "./session.js";
 import { initTheme } from "./theme.js";
 import { renderHit } from "./results.js";
+import { open, close, reduced } from "./motion.js";
 
 const els = {
   hero: $("hero"), gap: $("searched-gap"), form: $("search-form"), q: $("q"),
-  examples: $("examples"), zeroExamples: $("zero-examples"),
+  examples: $("examples"), examplesRegion: $("examples-region"), zeroExamples: $("zero-examples"),
   wait: $("wait"), waitSkeleton: $("wait-skeleton"), waitCold: $("wait-cold"),
   coldTitle: $("cold-title"), coldSub: $("cold-sub"),
   resultsWrap: $("results-wrap"), status: $("status"), results: $("results"),
   zero: $("zero"), error: $("error"), retry: $("retry"),
   tune: $("tune"), tuneToggle: $("tune-toggle"), arch: $("arch"),
   language: $("language"), minStars: $("min-stars"),
-  home: $("home"),
+  home: $("home"), aboutToggle: $("about-search"), about: $("about"),
 };
 
 const state = {
@@ -67,12 +68,24 @@ els.home.addEventListener("click", () => {
   els.q.focus();
 });
 
+/* ---- Disclosures -------------------------------------------------------- */
+// The tuning panel and the footer's note open in place under their buttons.
+for (const [button, region] of [[els.tuneToggle, els.tune], [els.aboutToggle, els.about]]) {
+  button.addEventListener("click", () => {
+    const opening = button.getAttribute("aria-expanded") !== "true";
+    button.setAttribute("aria-expanded", String(opening));
+    if (!opening) { close(region); return; }
+    open(region).then(done => {
+      // Under a long page of results the footer's note opens below the
+      // fold; bring it up once it has its height.
+      if (done && region === els.about) {
+        region.scrollIntoView({ block: "nearest", behavior: reduced.matches ? "auto" : "smooth" });
+      }
+    });
+  });
+}
+
 /* ---- Filters / tuning --------------------------------------------------- */
-els.tuneToggle.addEventListener("click", () => {
-  const open = els.tune.hidden;
-  els.tune.hidden = !open;
-  els.tuneToggle.setAttribute("aria-expanded", String(open));
-});
 els.arch.addEventListener("click", () => {
   els.arch.setAttribute("aria-pressed", els.arch.getAttribute("aria-pressed") !== "true");
   researchIfActive();
@@ -100,9 +113,12 @@ function researchIfActive() {
 
 /* ---- Phases ------------------------------------------------------------- */
 function showPhase(phase) {
-  els.hero.hidden = phase !== "idle";
-  els.examples.hidden = phase !== "idle";
-  els.gap.hidden = phase === "idle";
+  // Leaving the first-visit view folds the hero and the example chips away
+  // around the search box, which glides up to its place rather than jumping
+  // there; the wordmark unfolds them again along the same path.
+  const idle = phase === "idle";
+  for (const region of [els.hero, els.examplesRegion]) idle ? open(region) : close(region);
+  idle ? close(els.gap) : open(els.gap);
   els.wait.hidden = phase !== "waiting";
   els.resultsWrap.hidden = phase !== "results";
   els.zero.hidden = phase !== "zero";
@@ -130,10 +146,15 @@ const COLD_STAGES = [
 // for the rare wake that overruns the promise.
 const COLD_STAGE_AT = [2500, 30000, 50000, 78000];
 function coldStage(i) {
+  const restage = !els.waitCold.hidden;
   els.waitSkeleton.hidden = true;
   els.waitCold.hidden = false;
   els.coldTitle.textContent = COLD_STAGES[i][0];
   els.coldSub.textContent = COLD_STAGES[i][1];
+  // Each later stage fades in rather than replacing the last mid-sentence.
+  if (restage) for (const n of [els.coldTitle, els.coldSub]) {
+    n.animate({ opacity: [0, 1] }, { duration: 400, easing: "ease-out" });
+  }
 }
 
 /* ---- Search ------------------------------------------------------------- */

@@ -1,7 +1,8 @@
 /* Result cards, and the "Why this rank?" score breakdown behind each one. */
 import { el } from "./dom.js";
 import { LANG_COLORS } from "./config.js";
-import { toggleGuide } from "./guide.js";
+import { guideButton, toggleGuide } from "./guide.js";
+import { open, close } from "./motion.js";
 
 export function renderHit(hit) {
   const li = el("li", "result");
@@ -47,33 +48,25 @@ export function renderHit(hit) {
   }
 
   const actions = el("div", "result-actions");
-  const guideBtn = el("button", "guide-btn");
-  guideBtn.type = "button";
-  guideBtn.setAttribute("aria-label", "Show me how to use it");
-  guideBtn.setAttribute("aria-expanded", "false");
-  guideBtn.innerHTML =
-    `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3.2C6.8 2.2 5 2 3 2v10.5c2 0 3.8.2 5 1.3 1.2-1.1 3-1.3 5-1.3V2c-2 0-3.8.2-5 1.2Z"/><path d="M8 3.2v10.6"/></svg>`;
-  guideBtn.appendChild(el("span", "", "Show me how to use it"));
+  const guideBtn = guideButton();
   const whyBtn = el("button", "why-btn", "Why this rank?");
   whyBtn.type = "button";
   whyBtn.setAttribute("aria-expanded", "false");
   actions.append(guideBtn, whyBtn);
   body.appendChild(actions);
 
-  const scoreSlot = el("div");
-  const guideSlot = el("div");
+  // Both panels open in place under the buttons (motion.js regions).
+  const scoreSlot = el("div", "region");
+  const guideSlot = el("div", "region");
+  scoreSlot.hidden = guideSlot.hidden = true;
   body.append(scoreSlot, guideSlot);
 
   whyBtn.addEventListener("click", () => {
-    if (scoreSlot.firstChild) {
-      scoreSlot.innerHTML = "";
-      whyBtn.textContent = "Why this rank?";
-      whyBtn.setAttribute("aria-expanded", "false");
-    } else {
-      scoreSlot.appendChild(renderScore(hit));
-      whyBtn.textContent = "Hide ranking";
-      whyBtn.setAttribute("aria-expanded", "true");
-    }
+    const opening = whyBtn.getAttribute("aria-expanded") !== "true";
+    if (opening && !scoreSlot.firstChild) scoreSlot.appendChild(renderScore(hit));
+    opening ? open(scoreSlot) : close(scoreSlot);
+    whyBtn.textContent = opening ? "Hide ranking" : "Why this rank?";
+    whyBtn.setAttribute("aria-expanded", String(opening));
   });
 
   guideBtn.addEventListener("click", () => toggleGuide(hit, guideBtn, guideSlot));
