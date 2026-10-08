@@ -13,7 +13,23 @@
      page follows the reader's default text size (1rem = 16px unless
      they've changed it); paddings and gaps stay in px. */
 
-:root { color-scheme: light dark; }
+:root {
+  color-scheme: light dark;
+  /* Motion. What moves uses Apple's default UI spring: critically damped
+     (it settles without overshooting) with a 0.35s response, sampled into
+     linear() from x(t) = 1 - (1 + wt)e^(-wt), w = 2pi / 0.35s. A spring has
+     no fixed duration; this one is within 0.2% of rest at 500ms. Browsers
+     without linear() get the nearest cubic-bezier. */
+  --spring: cubic-bezier(.32, .72, 0, 1);
+  --spring-dur: 500ms;
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --spring: linear(0, 0.014 2%, 0.051 4%, 0.102 6%, 0.194 9%, 0.293 12%, 0.421 16%,
+      0.536 20%, 0.656 25%, 0.75 30%, 0.833 36%, 0.89 42%, 0.938 50%, 0.971 60%,
+      0.988 72%, 0.996 86%, 1);
+  }
+}
 body {
   --bg:#FAF7F1; --card:#FFFFFF; --ink:#211C15; --ink2:#5D5446; --ink3:#766B59;
   --line:#E3DACB; --line2:#EFE8DB; --accent:#4A4238; --accent-strong:#211C15;
@@ -39,9 +55,11 @@ body {
 }
 .serif { font-family: "Newsreader", Georgia, serif; }
 a { color: var(--accent); }
-a:hover { color: var(--accent-strong); }
 input, button, select { font-family: inherit; }
 button { cursor: pointer; }
+/* The press states below replace the browser's grey tap flash, and
+   touch-action drops the double-tap-to-zoom wait from every tap. */
+button, select { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
 
 @keyframes gsPulse { 0%,100% { opacity:.45 } 50% { opacity:1 } }
@@ -90,6 +108,12 @@ button { cursor: pointer; }
   background: var(--card); border: 1px solid var(--line); border-radius: 14px;
   box-shadow: 0 2px 10px var(--shadow), 0 12px 32px var(--shadow);
   padding: 0 16px; min-height: 3.625rem;
+  transition: border-color .2s ease-out, box-shadow .2s ease-out;
+}
+.search-card:has(input:focus) {
+  border-color: var(--ink3);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 16%, transparent),
+              0 2px 10px var(--shadow), 0 12px 32px var(--shadow);
 }
 .search-card input {
   flex: 1; border: none; outline: none; background: none;
@@ -98,7 +122,9 @@ button { cursor: pointer; }
 .kbd-hint {
   font: 500 0.75rem ui-monospace, Menlo, monospace; color: var(--ink3);
   border: 1px solid var(--line); border-radius: 6px; padding: 3px 7px; background: var(--bg);
+  transition: opacity .15s ease-out;
 }
+.search-card:has(input:focus) .kbd-hint { opacity: 0; }   /* "/" would only type a slash now */
 @media (hover: none) { .kbd-hint { display: none; } }
 .search-go {
   background: var(--accent-strong); color: var(--cta-ink); border: none; border-radius: 9px;
@@ -131,14 +157,22 @@ button { cursor: pointer; }
 }
 .switch {
   width: 26px; height: 15px; border-radius: 99px; background: var(--line);
-  position: relative; transition: background .15s; flex: none;
+  position: relative; transition: background-color .2s ease-out; flex: none;
 }
 .switch::after {
   content: ""; position: absolute; top: 2px; left: 2px; width: 11px; height: 11px;
-  border-radius: 99px; background: #fff; transition: left .15s;
+  border-radius: 99px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2);
+  transition: transform var(--spring-dur) var(--spring), width .15s ease-out,
+              background-color .2s ease-out;
 }
 .quiet-btn[aria-pressed="true"] .switch { background: var(--accent); }
-.quiet-btn[aria-pressed="true"] .switch::after { left: 13px; }
+/* On, the knob takes the ink that sits on the accent: near-white in the
+   light theme, near-black in the dark one, where white would vanish
+   into the light track. */
+.quiet-btn[aria-pressed="true"] .switch::after { transform: translateX(11px); background: var(--cta-ink); }
+/* While held, the knob stretches toward where it's about to go. */
+.quiet-btn:active .switch::after { width: 14px; }
+.quiet-btn[aria-pressed="true"]:active .switch::after { transform: translateX(8px); }
 
 /* Tune ranking panel */
 .tune {
@@ -206,9 +240,6 @@ button { cursor: pointer; }
   font-size: 1rem; font-weight: 600; color: var(--ink); text-decoration: none;
   word-break: break-word;
 }
-.result-name:hover {
-  color: var(--accent-strong); text-decoration: underline; text-underline-offset: 3px;
-}
 .result-desc { margin: 5px 0 0; font-size: 0.90625rem; line-height: 1.5; color: var(--ink2); text-wrap: pretty; }
 .result-meta {
   display: flex; flex-wrap: wrap; gap: 5px 16px; margin-top: 9px;
@@ -227,7 +258,6 @@ button { cursor: pointer; }
   border: 1.5px solid var(--accent); color: var(--accent); background: none;
   border-radius: 999px; padding: 0 17px; min-height: 2.5rem; font-size: 0.84375rem; font-weight: 600;
 }
-.guide-btn:hover { background: var(--chip); }
 .guide-btn svg { flex: none; }
 .why-btn {
   background: none; border: none; color: var(--ink3); font-size: 0.8125rem; padding: 10px 2px;
@@ -328,4 +358,48 @@ footer a {
 .about-search {
   text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px;
   text-decoration-color: var(--line); cursor: help;
+}
+
+/* Press and hover. Feedback lands on press, not release: :active applies
+   on pointer-down. Filled and outlined buttons give a little under the
+   finger; text controls dim, the way iOS text buttons do. Both snap in
+   and ease back out. Hover belongs to pointers that can hover, so a tap
+   on a phone doesn't leave a control stuck in its hover state. */
+.search-go, .guide-btn, .retry-btn, .retry-search, .theme-toggle, .copy-btn {
+  transition: transform .15s ease-out, background-color .15s ease-out,
+              border-color .15s ease-out, color .15s ease-out;
+}
+.search-go:active, .guide-btn:active, .retry-btn:active, .retry-search:active,
+.theme-toggle:active, .copy-btn:active {
+  transform: scale(.97); transition-duration: .1s;
+}
+.wordmark, .chip, .quiet-btn, .why-btn, .filters select, .result-name, footer a {
+  transition: opacity .15s ease-out, color .15s ease-out, text-decoration-color .15s ease-out;
+}
+.wordmark:active, .chip:active, .quiet-btn:not(:has(.switch)):active, .why-btn:active,
+.filters select:active, .result-name:active, footer a:active {
+  opacity: .55; transition-duration: 0s;
+}
+@media (hover: hover) and (pointer: fine) {
+  a:hover, .chip:hover { color: var(--accent-strong); }
+  .chip:hover, .why-btn:hover, .about-search:hover, footer a:hover { text-decoration-color: currentColor; }
+  .quiet-btn:hover, .filters select:hover, .why-btn:hover, footer a:hover { color: var(--ink2); }
+  .search-go:hover { background: color-mix(in oklab, var(--accent-strong) 86%, var(--bg)); }
+  .theme-toggle:hover { color: var(--ink); border-color: var(--ink3); }
+  .guide-btn:hover, .retry-btn:hover, .retry-search:hover { background: var(--chip); }
+  .copy-btn:hover { background: rgba(250,247,241,.18); }
+  .result-name:hover {
+    color: var(--accent-strong); text-decoration: underline; text-underline-offset: 3px;
+  }
+}
+/* Fingers need about 44px. Grow the hit area of the small controls
+   without moving anything they sit next to. */
+@media (pointer: coarse) {
+  .filters { row-gap: 10px; }
+  .filters select { padding-block: 12px; margin-block: -4px; }
+  .chip, .quiet-btn, .why-btn, .theme-toggle { position: relative; }
+  .chip::after, .quiet-btn::after, .why-btn::after, .theme-toggle::after {
+    content: ""; position: absolute; inset: -6px -4px;
+  }
+  .theme-toggle::after { inset: -4px; }
 }

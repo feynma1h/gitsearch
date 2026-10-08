@@ -33,6 +33,10 @@ function clearTimers() { state.timers.forEach(clearTimeout); state.timers = []; 
 
 initTheme();
 
+// iOS Safari applies :active styles to a touch only when a touchstart
+// listener exists; without one, no button shows it's being pressed.
+document.addEventListener("touchstart", () => {}, { passive: true });
+
 /* ---- Example chips ------------------------------------------------------ */
 for (const target of [els.examples, els.zeroExamples]) {
   for (const q of EXAMPLES) {
@@ -60,7 +64,7 @@ els.home.addEventListener("click", () => {
   clearTimers(); state.searchSeq++;
   els.q.value = "";
   showPhase("idle");
-  setTimeout(() => els.q.focus(), 60);
+  els.q.focus();
 });
 
 /* ---- Filters / tuning --------------------------------------------------- */

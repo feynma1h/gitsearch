@@ -169,6 +169,13 @@ re-verifying them against the deployed API.
   is a deferred module, but reading `localStorage` and stamping
   `body[data-th]` has to happen before the first frame or the page
   flashes the wrong palette.
+- **Feedback lands on press, not release.** Buttons give slightly
+  under the pointer and text controls dim the moment they're pressed
+  (`:active` applies on pointer-down), then ease back. Hover styles
+  apply only to pointers that can hover, so a tap on a phone doesn't
+  leave a control stuck in its hover state. iOS shows `:active` only
+  once a touchstart listener exists, which is why `app.js` registers
+  an empty one.
 
 ## What it deliberately doesn't do
 

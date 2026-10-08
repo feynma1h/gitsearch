@@ -72,10 +72,16 @@ function renderCodeBlock(text) {
   pre.appendChild(el("code", "", text));
   const copy = el("button", "copy-btn", "Copy");
   copy.type = "button";
-  copy.addEventListener("click", () => {
-    try { navigator.clipboard.writeText(text); } catch (e) {}
-    copy.textContent = "Copied";
-    setTimeout(() => { copy.textContent = "Copy"; }, 1600);
+  let reset;
+  copy.addEventListener("click", async () => {
+    // "Copied" only once the clipboard actually has the text. If the browser
+    // refuses, say so and select the code, so it can be copied by hand.
+    let label = "Copied";
+    try { await navigator.clipboard.writeText(text); }
+    catch (e) { label = "Couldn’t copy"; getSelection().selectAllChildren(pre); }
+    copy.textContent = label;
+    clearTimeout(reset);
+    reset = setTimeout(() => { copy.textContent = "Copy"; }, 1600);
   });
   wrap.append(pre, copy);
   return wrap;
