@@ -16,7 +16,11 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext x='4' y='24' font-family='Georgia,serif' font-weight='600' font-size='22' fill='%23211C15'%3Eg%3C/text%3E%3Ccircle cx='24' cy='22' r='3' fill='%23211C15'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cstyle%3E@media (prefers-color-scheme:dark)%7B*%7Bfill:%23EDE5D6%7D%7D%3C/style%3E%3Ctext x='4' y='24' font-family='Georgia,serif' font-weight='600' font-size='22' fill='%23211C15'%3Eg%3C/text%3E%3Ccircle cx='24' cy='22' r='3' fill='%23211C15'/%3E%3C/svg%3E">
+<!-- The browser's own bar takes the page's paper color; js/theme.js keeps it
+     matching once the reader picks a theme the OS doesn't. -->
+<meta name="theme-color" content="#FAF7F1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171310" media="(prefers-color-scheme: dark)">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400..700&display=swap" rel="stylesheet">
@@ -40,7 +44,10 @@
 
 <div class="topbar">
   <button class="wordmark" id="home" aria-label="gitsearch — back to start">gitsearch<span>.</span></button>
-  <button class="theme-toggle" id="theme" aria-label="Switch color theme" title="Switch theme">☾</button>
+  <button class="theme-toggle" id="theme" aria-label="Switch color theme" title="Switch theme">
+    <svg class="i-moon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.6 9.4A5.8 5.8 0 0 1 6.6 2.4a5.8 5.8 0 1 0 7 7Z"/></svg>
+    <svg class="i-sun" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="2.9"/><path d="M8 1.3v1.4M8 13.3v1.4M1.3 8h1.4M13.3 8h1.4M3.3 3.3l1 1M11.7 11.7l1 1M3.3 12.7l1-1M11.7 4.3l1-1"/></svg>
+  </button>
 </div>
 
 <div class="main">
@@ -86,9 +93,9 @@
 
   <div class="tune" id="tune" hidden>
     <p>How results are ordered. Move a slider and we’ll run your search again with the new mix.</p>
-    <label><span>Relevance</span><input type="range" id="w-rel" min="0" max="2" step="0.1" value="1.0" style="accent-color: var(--seg1)"><output id="w-rel-out">1.0×</output></label>
-    <label><span>Popularity</span><input type="range" id="w-pop" min="0" max="2" step="0.1" value="0.3" style="accent-color: var(--seg2)"><output id="w-pop-out">0.3×</output></label>
-    <label><span>Recency</span><input type="range" id="w-rec" min="0" max="2" step="0.1" value="0.2" style="accent-color: var(--seg3)"><output id="w-rec-out">0.2×</output></label>
+    <label><span>Relevance</span><input type="range" id="w-rel" min="0" max="2" step="0.1" value="1.0" style="--seg: var(--seg1); --fill: 50%"><output id="w-rel-out">1.0×</output></label>
+    <label><span>Popularity</span><input type="range" id="w-pop" min="0" max="2" step="0.1" value="0.3" style="--seg: var(--seg2); --fill: 15%"><output id="w-pop-out">0.3×</output></label>
+    <label><span>Recency</span><input type="range" id="w-rec" min="0" max="2" step="0.1" value="0.2" style="--seg: var(--seg3); --fill: 10%"><output id="w-rec-out">0.2×</output></label>
   </div>
 
   <div class="wait-slot" id="wait" hidden>

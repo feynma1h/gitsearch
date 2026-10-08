@@ -81,7 +81,14 @@ els.language.addEventListener("change", researchIfActive);
 els.minStars.addEventListener("change", researchIfActive);
 for (const k of ["rel", "pop", "rec"]) {
   const slider = $(`w-${k}`), out = $(`w-${k}-out`);
-  slider.addEventListener("input", () => { out.textContent = Number(slider.value).toFixed(1) + "×"; });
+  // The readout and the track's fill follow the thumb on every move; the
+  // search re-runs once it's let go.
+  const paint = () => {
+    out.textContent = Number(slider.value).toFixed(1) + "×";
+    slider.style.setProperty("--fill", `${(slider.value - slider.min) / (slider.max - slider.min) * 100}%`);
+  };
+  paint();   // a browser restoring form state on reload may have moved it
+  slider.addEventListener("input", paint);
   slider.addEventListener("change", researchIfActive);
 }
 /* Changing a filter or a weight re-runs the search server-side rather than

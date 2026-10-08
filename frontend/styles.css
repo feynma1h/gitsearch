@@ -23,6 +23,11 @@
   --spring: cubic-bezier(.32, .72, 0, 1);
   --spring-dur: 500ms;
 }
+/* Native controls (selects, sliders, scrollbars) follow the page's theme,
+   not the system's: with a light page on a dark OS the sliders drew dark
+   tracks on light cards. Until the inline script sets the theme, both. */
+:root:has(body[data-th="light"]) { color-scheme: light; }
+:root:has(body[data-th="dark"]) { color-scheme: dark; }
 @supports (transition-timing-function: linear(0, 1)) {
   :root {
     --spring: linear(0, 0.014 2%, 0.051 4%, 0.102 6%, 0.194 9%, 0.293 12%, 0.421 16%,
@@ -51,8 +56,12 @@ body {
   margin: 0; min-height: 100vh; display: flex; flex-direction: column;
   background: var(--bg); color: var(--ink);
   font: 100%/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
-  transition: background .25s, color .25s;
 }
+/* A theme switch cross-fades the whole page as one picture (theme.js).
+   Easing only the body's colors, as this used to, left every card and
+   control to snap on the first frame: light cards on a still-dark page.
+   Clicks wait out the fade, so it stays as short as the old one. */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .25s; }
 .serif { font-family: "Newsreader", Georgia, serif; }
 a { color: var(--accent); }
 input, button, select { font-family: inherit; }
@@ -81,8 +90,11 @@ button, select { -webkit-tap-highlight-color: transparent; touch-action: manipul
 .theme-toggle {
   width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 999px;
   display: flex; align-items: center; justify-content: center;
-  color: var(--ink3); background: none; font-size: 0.9375rem;
+  color: var(--ink3); background: none; padding: 0;
 }
+/* The icon names the theme you'd switch to. CSS picks it, so it is right
+   from the first paint rather than after the scripts load. */
+body[data-th="dark"] .theme-toggle .i-moon, body:not([data-th="dark"]) .theme-toggle .i-sun { display: none; }
 
 .main {
   width: 100%; max-width: 42.5rem; margin: 0 auto; padding: 0 20px 40px;
@@ -187,7 +199,32 @@ button, select { -webkit-tap-highlight-color: transparent; touch-action: manipul
 }
 .tune label:first-of-type { margin-top: 0; }
 .tune label > span:first-child { width: 5.375rem; flex: none; }
-.tune input[type="range"] { flex: 1; min-width: 0; }
+/* The weight sliders are drawn here rather than by the browser, which
+   picks its own track color from each accent: Chrome put a dark track
+   under the light gold one only. --seg is the slider's color in the score
+   bar; app.js keeps --fill at the thumb. */
+.tune input[type="range"] {
+  flex: 1; min-width: 0; height: 22px; margin: 0; background: none;
+  -webkit-appearance: none; appearance: none;
+}
+.tune input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 99px;
+  background: linear-gradient(to right, var(--seg) var(--fill), var(--line) var(--fill));
+}
+.tune input[type="range"]::-moz-range-track { height: 4px; border-radius: 99px; background: var(--line); }
+.tune input[type="range"]::-moz-range-progress { height: 4px; border-radius: 99px; background: var(--seg); }
+.tune input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 16px; height: 16px; margin-top: -6px;
+  border-radius: 99px; background: var(--seg); border: 2px solid var(--card);
+  box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .15s ease-out;
+}
+.tune input[type="range"]::-moz-range-thumb {
+  width: 12px; height: 12px; border-radius: 99px; background: var(--seg);
+  border: 2px solid var(--card); box-shadow: 0 1px 3px rgba(0,0,0,.25);
+  transition: transform .15s ease-out;
+}
+.tune input[type="range"]:active::-webkit-slider-thumb { transform: scale(1.15); transition-duration: .1s; }
+.tune input[type="range"]:active::-moz-range-thumb { transform: scale(1.15); transition-duration: .1s; }
 .tune output {
   width: 2.125rem; text-align: right; flex: none;
   font: 500 0.75rem ui-monospace, Menlo, monospace; color: var(--ink3);

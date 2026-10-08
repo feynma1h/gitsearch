@@ -138,7 +138,9 @@ under Settings -> General -> Social preview.
   fourth segment or the bar stops adding up (ADR 0020).
 - Light and dark themes. Follows the system until the user toggles;
   the explicit choice persists in `localStorage`. Both palettes are
-  designed, not inverted.
+  designed, not inverted. A switch cross-fades the whole page as one
+  view transition, and native controls (selects, sliders, scrollbars)
+  follow the page's theme rather than the OS's.
 - Layout-shift discipline (status line has fixed height, skeletons
   match card geometry), `prefers-reduced-motion` support, one
   webfont (Newsreader, headings only). Type is sized in rem, so the
