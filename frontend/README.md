@@ -141,7 +141,9 @@ under Settings -> General -> Social preview.
   designed, not inverted.
 - Layout-shift discipline (status line has fixed height, skeletons
   match card geometry), `prefers-reduced-motion` support, one
-  webfont (Newsreader, headings only).
+  webfont (Newsreader, headings only). Type is sized in rem, so the
+  page follows the reader's own default text size rather than
+  pinning it at 16px.
 
 ### Example searches are load-bearing
 
