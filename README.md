@@ -2,7 +2,9 @@
 
 **Find GitHub repos by what they do, not just by their name.**
 
-[Live demo →](https://feynma1h.github.io/gitsearch/)
+[Live demo →](https://feynma1h.github.io/gitsearch/) — the database behind it is
+switched off between demos, so searches fail unless it has been started
+([why](docs/decisions/0021-cloud-sql-stopped-by-default.md)).
 
 ```
 "download videos from youtube"        →   ytdl-org/youtube-dl, yt-dlp/yt-dlp
@@ -17,12 +19,14 @@ popularity, and recency. Click any result for a short, generated
 step-by-step guide to actually using that repo.
 
 The corpus is ~267,000 repositories crawled, ~244,000 fully indexed with
-embeddings. A query whose vocabulary the database has cached returns in
-~120 ms server-side; a genuinely novel one takes 1–3 s, because the
-curation index is larger than the database instance's cache. Both
-services also scale to zero when idle, so the first request after a long
-quiet spell waits about a minute while they wake — a keep-warm ping every
-10 minutes makes that rare.
+embeddings. On the small database instance the demo runs on, a query
+whose vocabulary the database has cached returns in about half a second
+end to end; one with new vocabulary takes 2–3 s, and a broad one can take
+5–10 s the first couple of times, because the indexes are far larger than
+the instance's memory. Both services also scale to zero when idle, so
+the first request after a long quiet spell waits about a minute while
+they wake — a keep-warm ping every 10 minutes makes that rare while the
+database is running.
 
 ---
 
@@ -170,7 +174,7 @@ See [`make help`](Makefile) for all tasks, and
 documents are embedded under their own label so the two generations can be
 compared before either serves. Prefer not to use Docker? The
 [full setup](#running-without-docker) works against any Postgres 14+ with
-pgvector (the Supabase free tier is fine); the Compose stack pins 16.
+pgvector 0.8+ and pg_trgm; the Compose stack pins 16.
 
 ## Where it runs
 
@@ -178,7 +182,7 @@ Serving runs on free tiers everywhere except the database:
 
 | Component               | Runs on                        | Why                                                  |
 | ----------------------- | ------------------------------ | ---------------------------------------------------- |
-| Postgres + pgvector     | Supabase                       | Managed pgvector with backups                        |
+| Postgres + pgvector     | Google Cloud SQL               | Same project and region as the services; **stopped between demos** |
 | Embedding service       | Google Cloud Run               | Scales to zero between requests                      |
 | Search service          | Google Cloud Run               | Same; a 10-min scheduler ping keeps both warm        |
 | Frontend                | GitHub Pages                   | Static; deploys via GitHub Actions                   |
@@ -196,7 +200,9 @@ about the code changed — the crons are still declared, and re-enabling
 the workflows (or dispatching `Refresh Metadata` manually) restarts the
 chain.
 
-Two things to do first. Confirm the `DATABASE_URL`, `CRAWLER_GH_TOKEN`,
+Three things to do first. Start the database (`make db-up`) — the
+workflows reach it through the Cloud SQL Auth Proxy, a step that has not
+yet run end to end. Confirm the `DATABASE_URL`, `CRAWLER_GH_TOKEN`,
 `EMBEDDING_SERVICE_URL`, and `WORKFLOW_DISPATCH_PAT` secrets are still
 valid. Then run `python scripts/check_regression.py --rebaseline` once:
 the stored health watermark holds an all-label embedding count from
@@ -205,9 +211,12 @@ first run's final health check reads the difference as a two-thirds
 collapse and fails the workflow — after the whole chain has already run.
 See [`docs/backlog.md`](docs/backlog.md).
 
-Running cost is about **$30/month**, effectively all of it the managed
-Postgres — Cloud Run, GitHub Pages, and Cloud Scheduler stay inside their
-free tiers.
+Standing cost is a few dollars a month: the database is kept **stopped**
+and bills only for its 20 GB disk, while Cloud Run, GitHub Pages, and
+Cloud Scheduler stay inside their free tiers. `make db-up` starts the
+database for a demo (billed by the second while it runs) and
+`make db-down` stops it again
+([ADR 0021](docs/decisions/0021-cloud-sql-stopped-by-default.md)).
 
 ## Design decisions
 
@@ -285,7 +294,7 @@ These are real, deliberate boundaries, not oversights:
 ## Running without Docker
 
 ```bash
-# Bring your own Postgres 14+ with pgvector (Supabase free tier works).
+# Bring your own Postgres 14+ with pgvector 0.8+ and pg_trgm.
 export DATABASE_URL=postgresql://...
 export GITHUB_TOKEN=ghp_...
 export ANTHROPIC_API_KEY=sk-ant-...   # optional, for usage guides

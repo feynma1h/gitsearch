@@ -60,6 +60,7 @@ between an ADR and a commit message.
 | 0018 | search    | [Three-lane hybrid retrieval with RRF fusion and an additive popularity blend](0018-three-lane-hybrid-retrieval.md) | accepted |
 | 0019 | frontend  | [Cold-start budget and honest wake narration](0019-cold-start-narration.md) | accepted |
 | 0020 | search    | [Index-time enrichment — mined curation, versioned embeddings, and a dark criticality signal](0020-index-time-enrichment.md) | accepted |
+| 0021 | infra     | [Postgres on Cloud SQL, stopped by default](0021-cloud-sql-stopped-by-default.md) | accepted |
 
 The indexer block (0005–0011) reads as a connected arc: *where the
 model lives* → *where its output goes* → *what model produces it* →
@@ -68,4 +69,4 @@ calls* → *how we index the result*. The search block builds on top:
 0012–0013 stand up the service and its first scoring formula,
 0016–0017 add the usage guides, and 0018 and 0020 rebuild retrieval
 and enrich the index. 0014–0015 cover corpus freshness, 0019 the
-frontend's cold-start behaviour.
+frontend's cold-start behaviour, and 0021 where the database runs.

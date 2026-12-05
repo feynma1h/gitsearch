@@ -31,7 +31,18 @@ Restarting is a settings toggle plus two checks:
    path, every later run fails the same way until it is rebaselined.
    Nothing is corrupted either way; the refresh itself has already
    committed by then.
-2. **Confirm the secrets.** `DATABASE_URL`, `CRAWLER_GH_TOKEN`,
+2. **Start the database and expect to debug the proxy step.** The
+   instance is stopped by default (ADR 0021) and must stay up for the
+   whole chain: `make db-up` first, an on-demand backup and
+   `make db-down` after. The workflows reach it through
+   `.github/actions/cloud-sql-proxy`, authenticated by workload
+   identity federation (repository variables
+   `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT`,
+   `CLOUD_SQL_INSTANCE`). That step was added while the workflows were
+   disabled and has never run; the README and index chunks run for up
+   to 350 minutes, so check that the credentials refresh that long.
+3. **Confirm the secrets.** `DATABASE_URL` (it must point at the
+   proxy: `127.0.0.1:5432`), `CRAWLER_GH_TOKEN`,
    `EMBEDDING_SERVICE_URL`, `WORKFLOW_DISPATCH_PAT`. The last one is the
    footgun ADR 0014 records: its absence is invisible on the first chunk
    and only surfaces when the second fails to dispatch.
@@ -97,16 +108,23 @@ is why ADR 0014 carries a correction note against its original ~16-hour
 figure. The conditional refresh above is what removes the need to ever
 run one again.
 
-## Supabase Micro → Small (trigger-based)
+## Database tier: `db-f1-micro` → larger (trigger-based)
 
-The enrichment working set (198MB terms table + GINs) exceeds
-Micro's cache, so per-vocabulary cold queries page-fault: 1–3s on
-novel vocabulary vs ~120ms once Postgres has it cached (README;
-ADR 0020). The keep-warm pinger only keeps its own query path hot;
-diverse real-user vocabulary hits the cold path.
-Trigger: real-traffic p95 above ~2s over a representative week —
-then upgrade for the larger shared_buffers (roughly $5–15/mo extra;
-verify current Supabase pricing).
+The instance has 0.6 GB of memory against ~5.5 GB of tables and
+indexes, so anything not recently touched is read from disk. Measured
+end to end on 2026-12-05, just after the move (ADR 0021): ~0.4–0.7 s
+for a query whose pages are cached, 2–3 s for new vocabulary, and
+5–10 s for the first runs of a broad query ("machine learning framework
+python"). The keep-warm pinger only keeps its own query path hot.
+
+Because the instance is started per demo and billed by the second, the
+cheap fix is to raise the tier for the demo rather than permanently:
+
+    gcloud sql instances patch gitsearch-db --tier=db-g1-small
+
+(1.7 GB; a few minutes of downtime each way). Trigger for an always-on
+larger tier: regular users, and real-traffic p95 above ~2 s over a
+representative week.
 
 ## Embedding-service cold start: ONNX / model-bake (evidence-gated)
 

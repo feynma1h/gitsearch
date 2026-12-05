@@ -83,7 +83,7 @@ shards must not share endpoints — the generator emits `stars:1000..1049`,
 ## Setup
 
 ```bash
-# 1. Postgres (any 14+ instance works; Supabase free tier is fine)
+# 1. Postgres (any 14+ instance works)
 psql "$DATABASE_URL" -f ../sql/0001_initial_schema.sql
 psql "$DATABASE_URL" -f ../sql/0002_readme_columns.sql
 

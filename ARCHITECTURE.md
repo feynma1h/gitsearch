@@ -60,7 +60,7 @@ so the ~244K non-archived ones are the fully indexed set.
 | ---------- | ---------- |
 | Batch jobs | Python with asyncio, aiohttp, asyncpg |
 | Services   | FastAPI on uvicorn; sentence-transformers (CPU) inside the embedding service |
-| Database   | Postgres with pgvector and pg_trgm — Supabase in production, Postgres 16 in Docker Compose |
+| Database   | Postgres with pgvector and pg_trgm — Cloud SQL (Postgres 17) in production, Postgres 16 in Docker Compose |
 | Frontend   | HTML, one stylesheet, native ES modules — no framework, no build step |
 | Tests      | pytest with pytest-asyncio |
 
@@ -475,23 +475,30 @@ automatically.
 
 ### Database connections
 
-In production, `DATABASE_URL` points at Supabase's *transaction* pooler
-(port 6543), which hands each transaction whichever backend is free.
-That shows up everywhere:
+In production the database is a Cloud SQL instance in the same Google
+Cloud project and region as the services (ADR 0021), and nothing sits
+between a client and Postgres:
 
-- every asyncpg connection, pooled or not, sets `statement_cache_size=0`,
-  because a prepared statement can't follow a client across backends;
-- per-query settings use `SET LOCAL` inside a transaction, because a
-  plain `SET` doesn't persist to the next statement;
-- anything long-running — table-rewriting migrations, index builds, the
-  enrichment fold — connects through the *session* pooler (port 5432)
-  instead. The Makefile derives that URL by swapping the port
-  (`MIGRATE_REWRITE_DATABASE_URL`, `HNSW_DATABASE_URL`), and the
-  embedding pipeline lifts the role's statement timeout when it
-  connects.
+- the search service reaches it over Cloud Run's built-in Cloud SQL
+  connection — a Unix socket under `/cloudsql/`, named in
+  `DATABASE_URL` — with no public address involved;
+- everything else (a laptop, the refresh workflows) goes through the
+  Cloud SQL Auth Proxy, which authenticates with Google credentials
+  and exposes the instance on a local port: `make db-proxy` locally,
+  `.github/actions/cloud-sql-proxy` in the workflows;
+- with no pooler in front, every pool counts against the server's
+  `max_connections`, so the search service keeps its pool small
+  (`DB_POOL_MAX_SIZE`, default 5, times at most five instances);
+- per-query settings use `SET LOCAL` inside a transaction so they never
+  leak to the next borrower of a pooled connection, and asyncpg runs
+  with `statement_cache_size=0`, which keeps the code safe behind a
+  transaction pooler should one ever be added.
 
-Against a plain local Postgres both URLs are the same and none of this
-matters.
+The instance is **stopped by default** and started for demos, because a
+stopped instance bills only for its disk. `make db-up` starts it and
+resumes the keep-warm job; `make db-down` reverses both. While it is
+stopped the search service cannot start, and the page shows its error
+state.
 
 ### External APIs and rate limits
 
@@ -542,11 +549,11 @@ and an end-of-run summary, and long runs are worth piping through
 
 | Piece | Runs on | Deployed by |
 | ----- | ------- | ----------- |
-| Postgres + pgvector | Supabase | migrations applied by hand (`make migrate`) |
+| Postgres + pgvector | Cloud SQL, stopped between demos (`make db-up` / `make db-down`) | migrations applied by hand (`make migrate`) |
 | Embedding service | Cloud Run, scales to zero | by hand, from `indexer/service/` |
 | Search service | Cloud Run, scales to zero | by hand, from `search/service/` |
 | Frontend | GitHub Pages | `deploy-frontend.yml`, on push to `main` |
-| Keep-warm query | Cloud Scheduler | configured outside the repo (ADR 0019) |
+| Keep-warm query | Cloud Scheduler | configured outside the repo (ADR 0019); paused and resumed with the database |
 | Corpus refresh | GitHub Actions | `refresh-*.yml` (currently disabled) |
 
 Locally, `make up` starts Postgres, the embedding service, and the
