@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 async def create_pool() -> asyncpg.Pool:
     """Create the shared connection pool.
 
-    ``statement_cache_size=0`` because ``DATABASE_URL`` now points at a
+    ``statement_cache_size=0`` keeps the pool safe behind a
     transaction-mode pooler — see ``crawler/src/db.py`` for the full
     reasoning.
     """
@@ -29,10 +29,9 @@ async def create_pool() -> asyncpg.Pool:
         raise RuntimeError("DATABASE_URL is not set.")
 
     async def _init(conn: asyncpg.Connection) -> None:
-        # Supabase sets statement_timeout on the role, so long pending
-        # fetches get cancelled even through the session pooler. Lift it
-        # per connection; only sticks in session mode (port 5432), which
-        # is where the long fetches run.
+        # Some hosts set statement_timeout on the role, which cancels
+        # the long pending fetches. Lift it per connection (a no-op
+        # where no timeout is set).
         await conn.execute("SET statement_timeout = 0")
 
     return await asyncpg.create_pool(
@@ -71,8 +70,7 @@ LIMIT $2
 # else — a never-embedded repo doesn't sneak in just because a run
 # used a bigger --top-n). Driven FROM the enrichment table (~50K
 # distinct repos) rather than filtering all of `repositories`: the
-# repositories-driven EXISTS shape ran past the transaction pooler's
-# statement timeout.
+# repositories-driven EXISTS shape ran for minutes.
 _FETCH_PENDING_ENRICHED_SQL = """
 SELECT
     r.id,

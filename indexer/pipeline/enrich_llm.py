@@ -178,9 +178,8 @@ _OUTPUT_SCHEMA = {
 # ---------------------------------------------------------------------------
 
 # Ids only — the docs stream separately in chunks. One monolithic
-# SELECT carrying 244K READMEs (~1GB) runs into both the transaction
-# pooler's statement timeout and the laptop's patience; ids are a few
-# MB and fast.
+# SELECT carrying 244K READMEs (~1GB) runs into both statement
+# timeouts and the laptop's patience; ids are a few MB and fast.
 _SELECT_SQL = """
 SELECT r.id
 FROM repositories r
@@ -310,7 +309,7 @@ async def _select_pending(top_n: int, model: str) -> List[str]:
 
 
 async def _build_docs(ids: List[str]) -> Dict[str, str]:
-    """repo_id -> generation document, fetched in pooler-friendly
+    """repo_id -> generation document, fetched in bounded
     chunks (the same _fetch_docs the collect path uses)."""
     pool = await create_pool()
     try:

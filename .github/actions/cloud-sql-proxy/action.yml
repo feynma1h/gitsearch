@@ -1,0 +1,42 @@
+name: Cloud SQL Auth Proxy
+description: >
+  Authenticate to Google Cloud with this repository's workload identity
+  and start the Cloud SQL Auth Proxy on 127.0.0.1:5432, so later steps
+  reach the production database through DATABASE_URL.
+
+inputs:
+  workload_identity_provider:
+    description: Full resource name of the workload identity provider.
+    required: true
+  service_account:
+    description: Service account to impersonate (needs roles/cloudsql.client).
+    required: true
+  instance:
+    description: Instance connection name, project:region:instance.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: google-github-actions/auth@v2
+      with:
+        workload_identity_provider: ${{ inputs.workload_identity_provider }}
+        service_account: ${{ inputs.service_account }}
+    - name: Start the proxy
+      shell: bash
+      env:
+        INSTANCE: ${{ inputs.instance }}
+        PROXY_VERSION: v2.28.0
+      run: |
+        curl -fsSL -o "$RUNNER_TEMP/cloud-sql-proxy" \
+          "https://storage.googleapis.com/cloud-sql-connectors/cloud-sql-proxy/${PROXY_VERSION}/cloud-sql-proxy.linux.amd64"
+        chmod +x "$RUNNER_TEMP/cloud-sql-proxy"
+        nohup "$RUNNER_TEMP/cloud-sql-proxy" --port 5432 "$INSTANCE" \
+          > "$RUNNER_TEMP/cloud-sql-proxy.log" 2>&1 &
+        for _ in $(seq 1 30); do
+          if (echo > /dev/tcp/127.0.0.1/5432) 2>/dev/null; then exit 0; fi
+          sleep 1
+        done
+        echo "Cloud SQL Auth Proxy did not come up:" >&2
+        cat "$RUNNER_TEMP/cloud-sql-proxy.log" >&2
+        exit 1

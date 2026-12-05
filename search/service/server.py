@@ -156,7 +156,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="Search Service", lifespan=lifespan)
 
 # Rate limiting. Per-IP throttle on /search keeps one bad actor from
-# burning embedding-service capacity or Supabase row reads. Health
+# burning embedding-service capacity or database reads. Health
 # checks are intentionally not throttled so Cloud Run's health checks
 # never trip the limit.
 #

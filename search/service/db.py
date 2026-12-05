@@ -137,14 +137,23 @@ async def create_pool() -> asyncpg.Pool:
     """Create the shared connection pool. Uses the same DATABASE_URL env
     var as the crawler and indexer.
 
-    ``statement_cache_size=0`` so the pool is safe behind either pooler
-    mode — see ``crawler/src/db.py`` for the full reasoning.
+    ``statement_cache_size=0`` keeps the pool safe if a transaction
+    pooler is ever put in front — see ``crawler/src/db.py`` for the full
+    reasoning.
+
+    The pool is small on purpose: production connects straight to
+    Postgres with no pooler in between, so every Cloud Run instance's
+    pool counts against the server's ``max_connections``. One search
+    holds one connection for its whole transaction; override with
+    ``DB_POOL_MAX_SIZE`` if an instance ever serves more concurrency
+    than that.
     """
     dsn = os.getenv("DATABASE_URL")
     if not dsn:
         raise RuntimeError("DATABASE_URL is not set.")
+    max_size = int(os.getenv("DB_POOL_MAX_SIZE", "5"))
     return await asyncpg.create_pool(
-        dsn=dsn, min_size=2, max_size=10, statement_cache_size=0,
+        dsn=dsn, min_size=1, max_size=max_size, statement_cache_size=0,
     )
 
 
@@ -710,8 +719,8 @@ def coverage_slots(lexemes: List[str]) -> List[str]:
 # pgvector 0.8 added hnsw.iterative_scan; on older servers the SET
 # would error, so probe once per process. The probe reads the installed
 # extension version from the catalog — asking current_setting() would
-# lie behind a pooler, where a fresh backend hasn't loaded the vector
-# library yet and reports extension GUCs as undefined.
+# lie on a fresh backend, which hasn't loaded the vector library yet
+# and reports extension GUCs as undefined.
 _iterative_scan_available: Optional[bool] = None
 
 
@@ -751,17 +760,13 @@ async def search(
     async with pool.acquire() as conn:
         use_iterative = await _probe_iterative_scan(conn)
         # Session GUCs are set LOCAL inside a transaction so they scope
-        # to this query only — required behind the transaction pooler,
-        # where plain SETs don't stick to the next statement anyway.
+        # to this query only, and never leak to the next borrower of
+        # this pooled connection.
         async with conn.transaction():
             # One round trip for all the session GUCs (argument-free
             # execute uses the simple protocol, which allows multiple
-            # statements). search_path: pg_trgm lives in `extensions`
-            # on Supabase and `public` locally; listing both resolves
-            # `%`/similarity() everywhere (missing schemas in a
-            # search_path are ignored).
+            # statements).
             gucs = [
-                "SET LOCAL search_path = public, extensions",
                 # Generic plans can't fold the disabled name-lane arms
                 # ('' fuzzy query, NULL normalised name) or use the
                 # LIKE prefix, so they answer the OR chain with a 2s+

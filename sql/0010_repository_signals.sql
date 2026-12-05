@@ -14,7 +14,6 @@
 -- signal contributes nothing. Removal is the one commented DROP at the
 -- bottom. No rewrite of `repositories` in either direction.
 
-SET search_path = public, extensions;
 SET statement_timeout = 0;
 
 CREATE TABLE IF NOT EXISTS repository_signals (

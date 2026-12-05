@@ -52,18 +52,11 @@ migrate: ## Apply all SQL migrations in order (requires psql on host).
 	$(PSQL) "$(DATABASE_URL)" -f sql/0004_refresh_watermarks.sql
 	$(PSQL) "$(DATABASE_URL)" -f sql/0005_crawl_state.sql
 	$(PSQL) "$(DATABASE_URL)" -f sql/0006_repository_guides.sql
-	$(PSQL) "$(MIGRATE_REWRITE_DATABASE_URL)" -f sql/0007_search_lanes.sql
-	$(PSQL) "$(MIGRATE_REWRITE_DATABASE_URL)" -f sql/0008_search_tsv_light.sql
-	$(PSQL) "$(MIGRATE_REWRITE_DATABASE_URL)" -f sql/0009_repository_enrichment.sql
-	$(PSQL) "$(MIGRATE_REWRITE_DATABASE_URL)" -f sql/0010_repository_signals.sql
-	$(PSQL) "$(MIGRATE_REWRITE_DATABASE_URL)" -f sql/0011_repository_enrichment_terms.sql
-
-# 0007/0008 rewrite the repositories table (generated tsvector columns),
-# which runs for minutes — that needs a session-mode connection on
-# Supabase, same reasoning as HNSW_DATABASE_URL below. 0009-0011 don't
-# rewrite anything but do build indexes past the pooler's statement
-# timeout, so they ride the same connection.
-MIGRATE_REWRITE_DATABASE_URL ?= $(subst :6543/,:5432/,$(DATABASE_URL))
+	$(PSQL) "$(DATABASE_URL)" -f sql/0007_search_lanes.sql
+	$(PSQL) "$(DATABASE_URL)" -f sql/0008_search_tsv_light.sql
+	$(PSQL) "$(DATABASE_URL)" -f sql/0009_repository_enrichment.sql
+	$(PSQL) "$(DATABASE_URL)" -f sql/0010_repository_signals.sql
+	$(PSQL) "$(DATABASE_URL)" -f sql/0011_repository_enrichment_terms.sql
 
 .PHONY: migrate-compose
 migrate-compose: ## Apply migrations via the postgres container (no host psql needed).
@@ -119,12 +112,10 @@ signals: ## Ingest deps.dev signals (scorecards corpus-wide, dependents for the 
 # rows themselves (sql/0011 explains why), and that table is built by a
 # batch statement rather than a trigger. So any run that writes
 # enrichment — mine-awesome, enrich_llm --collect — leaves the lane
-# reading stale terms until this re-folds them. Session-mode connection:
-# the fold and the GIN rebuild both outlast the pooler's statement
-# timeout, same reasoning as the HNSW builds.
+# reading stale terms until this re-folds them.
 .PHONY: enrichment-terms
 enrichment-terms: ## Rebuild repository_enrichment_terms. Run after mine-awesome or an LLM enrichment collect.
-	$(PSQL) "$(MIGRATE_REWRITE_DATABASE_URL)" -v ON_ERROR_STOP=1 \
+	$(PSQL) "$(DATABASE_URL)" -v ON_ERROR_STOP=1 \
 		-f sql/0011_repository_enrichment_terms.sql
 
 .PHONY: audit
@@ -141,12 +132,9 @@ audit: ## Read-only report: what's uploaded vs still pending in each stage.
 # predicate is what keeps this figure valid — repository_embeddings holds
 # every label's rows, several times that count.
 HNSW_MAINTENANCE_WORK_MEM ?= 768MB
-# Index DDL runs for minutes and relies on session-scoped SETs, so it needs
-# a session-mode connection. On Supabase that's pooler port 5432 — the
-# transaction pooler on 6543 (what DATABASE_URL normally uses) drops SETs
-# between statements and enforces a statement timeout that kills the build.
-# The subst is a no-op when DATABASE_URL isn't on 6543 (e.g. local compose).
-HNSW_DATABASE_URL ?= $(subst :6543/,:5432/,$(DATABASE_URL))
+# Index DDL runs for minutes and relies on session-scoped SETs, so it
+# needs a direct connection (or a session-mode pooler) — a transaction
+# pooler drops SETs between statements.
 
 # There is no fp32 HNSW build target. The dense lane orders by
 # `(embedding::halfvec(384)) <#> ...`, which an
@@ -190,7 +178,7 @@ build-hnsw-halfvec: ## Build the per-label partial halfvec HNSW index (ADR 0018/
 	# a LITERAL in the WHERE (a bound parameter can't match a partial
 	# index predicate at plan time) — which is exactly what
 	# search/service/db.py does.
-	$(PSQL) "$(HNSW_DATABASE_URL)" -v ON_ERROR_STOP=1 \
+	$(PSQL) "$(DATABASE_URL)" -v ON_ERROR_STOP=1 \
 		-c "SET statement_timeout = 0;" \
 		-c "SET maintenance_work_mem = '$(HNSW_MAINTENANCE_WORK_MEM)';" \
 		-c "SET max_parallel_maintenance_workers = 0;" \
@@ -210,13 +198,13 @@ drop-hnsw-halfvec-full: ## Drop the label-blind halfvec index once the literal-l
 		echo "Re-run with: make drop-hnsw-halfvec-full CONFIRM=yes"; \
 		exit 1; \
 	fi
-	$(PSQL) "$(HNSW_DATABASE_URL)" -v ON_ERROR_STOP=1 \
+	$(PSQL) "$(DATABASE_URL)" -v ON_ERROR_STOP=1 \
 		-c "SET statement_timeout = 0;" \
 		-c "DROP INDEX CONCURRENTLY IF EXISTS idx_repository_embeddings_hnsw_halfvec;"
 
 .PHONY: copy-embeddings-label
 copy-embeddings-label: ## Copy unenriched repos' vectors BASE_LABEL -> ENRICH_LABEL (identical documents embed identically; no recompute).
-	$(PSQL) "$(HNSW_DATABASE_URL)" -v ON_ERROR_STOP=1 \
+	$(PSQL) "$(DATABASE_URL)" -v ON_ERROR_STOP=1 \
 		-c "SET statement_timeout = 0;" \
 		-c "INSERT INTO repository_embeddings (repo_id, model_name, embedding, source_hash, embedded_at) \
 		    SELECT e.repo_id, '$(ENRICH_LABEL)', e.embedding, e.source_hash, e.embedded_at \
@@ -229,6 +217,39 @@ copy-embeddings-label: ## Copy unenriched repos' vectors BASE_LABEL -> ENRICH_LA
 .PHONY: index-enriched
 index-enriched: ## Embed enriched repos' enrichment-aware docs under ENRICH_LABEL. Run copy-embeddings-label first.
 	cd indexer && EMBEDDINGS_MODEL_LABEL='$(ENRICH_LABEL)' $(PYTHON) -m pipeline.main --top-n 300000
+
+# ---------------------------------------------------------------------------
+# Production database (Cloud SQL) — off by default
+# ---------------------------------------------------------------------------
+# The production instance is kept stopped and started for demos: a
+# stopped instance bills for its disk only (ADR 0021). The keep-warm
+# ping is paused alongside it, since a search can't succeed without
+# the database. Needs gcloud, authenticated against the project.
+GCP_PROJECT ?= gitsearch-495722
+GCP_REGION ?= asia-southeast1
+CLOUD_SQL_INSTANCE ?= gitsearch-db
+KEEP_WARM_JOB ?= keep-warm-search
+DB_PROXY_PORT ?= 5433
+
+.PHONY: db-up
+db-up: ## Start the production database (takes a few minutes) and resume the keep-warm ping.
+	gcloud sql instances patch $(CLOUD_SQL_INSTANCE) --project $(GCP_PROJECT) --activation-policy=ALWAYS
+	gcloud scheduler jobs resume $(KEEP_WARM_JOB) --project $(GCP_PROJECT) --location $(GCP_REGION)
+
+.PHONY: db-down
+db-down: ## Stop the production database and pause the keep-warm ping. Search is offline until db-up.
+	gcloud scheduler jobs pause $(KEEP_WARM_JOB) --project $(GCP_PROJECT) --location $(GCP_REGION)
+	gcloud sql instances patch $(CLOUD_SQL_INSTANCE) --project $(GCP_PROJECT) --activation-policy=NEVER
+
+.PHONY: db-status
+db-status: ## Show whether the production database is running.
+	@gcloud sql instances describe $(CLOUD_SQL_INSTANCE) --project $(GCP_PROJECT) \
+		--format='value(state,settings.activationPolicy,settings.tier)'
+
+.PHONY: db-proxy
+db-proxy: ## Tunnel the production database to 127.0.0.1:$(DB_PROXY_PORT) (needs cloud-sql-proxy; leave running).
+	cloud-sql-proxy --gcloud-auth --port $(DB_PROXY_PORT) \
+		$(GCP_PROJECT):$(GCP_REGION):$(CLOUD_SQL_INSTANCE)
 
 # ---------------------------------------------------------------------------
 # Long-lived services (when running from the host, not docker compose)

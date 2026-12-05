@@ -21,14 +21,12 @@
 -- TRUNCATEs and re-INSERTs); there are no online writers to race.
 --
 -- Same operational note as 0009/0010: the INSERT folds every enrichment
--- row and the GIN build follows it, both past the transaction pooler's
--- statement timeout — run via the session pooler (port 5432), which is
--- what `make migrate` does.
+-- row and the GIN build follows it, so it runs for a while — hence the
+-- statement_timeout = 0 below.
 --
 -- Removal (with the rest of phase 2): DROP TABLE
 -- repository_enrichment_terms;
 
-SET search_path = public, extensions;
 SET statement_timeout = 0;
 
 CREATE TABLE IF NOT EXISTS repository_enrichment_terms (

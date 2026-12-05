@@ -16,10 +16,9 @@
 -- README recall) but scores only against the light one.
 --
 -- Same operational notes as 0007: the ADD COLUMN rewrites the table
--- (minutes, AccessExclusiveLock; searches queue); run via the session
--- pooler with statement_timeout = 0.
+-- (minutes, AccessExclusiveLock; searches queue); run over a direct
+-- connection with statement_timeout = 0.
 
-SET search_path = public, extensions;
 SET statement_timeout = 0;
 
 CREATE OR REPLACE FUNCTION repo_search_tsv_light(

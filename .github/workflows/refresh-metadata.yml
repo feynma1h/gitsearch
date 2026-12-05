@@ -11,6 +11,13 @@ on:
         type: boolean
         default: false
 
+# id-token lets the jobs exchange GitHub's OIDC token for Google Cloud
+# credentials (no stored key); the database is reached through the
+# Cloud SQL Auth Proxy that .github/actions/cloud-sql-proxy starts.
+permissions:
+  contents: read
+  id-token: write
+
 concurrency:
   group: refresh-pipeline
   cancel-in-progress: false
@@ -24,6 +31,11 @@ jobs:
       GITHUB_TOKEN: ${{ secrets.CRAWLER_GH_TOKEN }}
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/cloud-sql-proxy
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          instance: ${{ vars.CLOUD_SQL_INSTANCE }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

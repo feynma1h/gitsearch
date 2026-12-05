@@ -13,29 +13,15 @@
 -- 0003), vector index builds need session-scoped tuning and run for
 -- minutes, so they live in `make build-hnsw-halfvec`.
 --
--- Operational notes for the production (Supabase) run:
---   - ADD COLUMN ... GENERATED ... STORED rewrites the whole table
---     under AccessExclusiveLock. At ~900 MB (readmes included) expect
---     minutes; searches queue meanwhile. Run at a quiet moment via the
---     session pooler (port 5432) with statement_timeout = 0.
---   - Supabase installs extensions into the `extensions` schema; plain
---     Postgres (docker compose) uses `public`. The DO block below
---     handles both; the search_path set here covers unqualified
---     references either way (both schemas are on the default
---     search_path in both environments).
+-- Operational note for a populated database: ADD COLUMN ... GENERATED
+-- ... STORED rewrites the whole table under AccessExclusiveLock. At
+-- ~900 MB (readmes included) expect minutes; searches queue meanwhile.
+-- Run at a quiet moment over a direct connection, with
+-- statement_timeout = 0 (set below).
 
-SET search_path = public, extensions;
 SET statement_timeout = 0;
 
-DO $do$
-BEGIN
-    IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'extensions') THEN
-        CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA extensions;
-    ELSE
-        CREATE EXTENSION IF NOT EXISTS pg_trgm;
-    END IF;
-END
-$do$;
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
 -- The lexical document, as a function so the weighting policy has one
 -- definition (the generated column below calls it, and any backfill or

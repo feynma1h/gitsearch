@@ -29,15 +29,12 @@
 -- its PHASE2_RETRIEVAL flag). Same reversibility guarantee, honest
 -- mechanics, and no rewrite of the big table in either direction.
 --
--- Operational notes for the production (Supabase) run:
---   - No table rewrite of `repositories`. The two expression btrees at
---     the bottom build in seconds at 267K rows but take a SHARE lock
---     (writes queue, reads flow); run via the session pooler at a calm
---     moment anyway.
---   - Same extensions-schema handling as 0007; nothing here needs an
---     extension beyond core.
+-- Operational note for a populated database: no table rewrite of
+-- `repositories`. The two expression btrees at the bottom build in
+-- seconds at 267K rows but take a SHARE lock (writes queue, reads
+-- flow); run at a calm moment anyway. Nothing here needs an extension
+-- beyond core.
 
-SET search_path = public, extensions;
 SET statement_timeout = 0;
 
 -- The enrichment document's weighting policy, one definition (the
